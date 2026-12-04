@@ -1,0 +1,150 @@
+# GazeOpen
+
+Hands-free navigation of Windows 11 with a laptop webcam. Look at a folder, file, application or button and hold your gaze; GazeOpen moves the real mouse cursor there and clicks.
+
+## Vision
+
+- Runs quietly in the background and can start at Windows login.
+- Works on the Desktop, File Explorer, Taskbar and Start menu.
+- Needs only a built-in RGB webcam. All video is processed on the laptop.
+- Always gives you a way to stop it: hotkeys, tray icon, physical mouse, and a gaze-operated pause zone.
+
+## What to expect from a webcam
+
+A plain webcam is far less precise than a dedicated infrared eye tracker. Expect the gaze estimate to be off by roughly 100 to 200 pixels in many conditions, which is larger than a desktop icon. GazeOpen is designed around this:
+
+1. **Calibration reports your actual error** in pixels.
+2. **Zoom assist** turns on automatically when that error is high: the first dwell magnifies the area, the second dwell picks the target inside the magnified view.
+3. **Larger icons help.** On the Desktop, hold `Ctrl` and scroll to enlarge icons; display scaling of 150% also helps.
+
+Do not rely on GazeOpen as your only way to operate the computer until you have measured its accuracy on your own setup.
+
+## Architecture
+
+```
+ +----------+   BGR frame   +-----------------+  478 landmarks  +------------------+
+ |  Webcam  |-------------->| MediaPipe Face  |---------------->| Feature          |
+ | (OpenCV) |               | Landmarker      |  + head matrix  | extraction       |
+ +----------+               +-----------------+                 +--------+---------+
+                                                                         | 9 features
+             capture + inference thread                                  v
+ ===============================================================  Qt queued signal  ===
+             GUI thread                                                  |
+                                                                         v
+ +------------------+   +------------------+   +------------------+   +--------------+
+ | Dwell detector + |<--| One Euro filter  |<--| Ridge mapping    |<--| Controller   |
+ | zoom assist      |   | (screen pixels)  |   | model (profile)  |   | state machine|
+ +--------+---------+   +--------+---------+   +------------------+   +------+-------+
+          |                      |                                           ^
+          v                      v                                           |
+ +------------------+   +------------------+   +------------------+          |
+ | SendInput click  |   | SetCursorPos     |   | PyQt6 overlay    |   +------+-------+
+ | (user32.dll)     |   | (user32.dll)     |   | ring, lens, tray |   | Hotkey thread|
+ +------------------+   +------------------+   +------------------+   +--------------+
+```
+
+Details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Prerequisites
+
+| Item | Requirement |
+|---|---|
+| OS | Windows 11, 64-bit (x64) |
+| Python | 3.12, 64-bit, from python.org, with the `py` launcher |
+| Git | Any recent version |
+| Camera | Built-in or USB RGB webcam, 720p preferred |
+| Display | Primary monitor only in version 1 |
+| Network | Needed once, for packages and the face model |
+| Disk | About 1 GB for the virtual environment |
+
+### Windows settings
+
+1. **Settings > Privacy & security > Camera**: turn on *Camera access* and *Let desktop apps access your camera*.
+2. Close other apps that hold the camera (Teams, Zoom, Camera).
+3. Administrator rights are **not** needed. Windows blocks a normal app from clicking inside administrator windows, UAC prompts and the lock screen; use the physical mouse or keyboard there.
+4. Antivirus tools may ask about an app that moves the mouse. Allow it only for your own build.
+
+### Your posture and lighting
+
+Face a light source rather than sitting with a window behind you, keep the camera near eye level, sit about 50 to 70 cm away, and avoid glare on glasses.
+
+## Building it with OpenAI Codex
+
+This repository starts as specification only. Codex writes the code.
+
+1. Commit `README.md`, `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md` and `AGENTS.md` to the repository root.
+2. Clone it on your Windows 11 laptop and open Codex in that folder.
+3. Give Codex this prompt:
+
+   > Read AGENTS.md, ARCHITECTURE.md and IMPLEMENTATION_PLAN.md. Execute the next incomplete phase only, run its automated checks, update PROGRESS.md, then stop and tell me which human checks to run.
+
+4. Approve network access when Codex needs `pip install` or the model download.
+5. Run the human checks yourself. Codex cannot see your eyes or judge what is on your screen.
+6. If they pass, reply: `Phase N human checks passed. Continue.` If they fail, paste what you saw and the log file.
+7. Commit after each passed phase.
+
+## Quickstart (after all five phases)
+
+PowerShell, from the repository root:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe scripts\download_model.py
+.\.venv\Scripts\python.exe scripts\verify_camera.py
+
+# Safe first run: shows the overlay, never moves or clicks the mouse
+.\.venv\Scripts\python.exe -m gazeopen --dry-run
+
+# Real run
+.\.venv\Scripts\python.exe -m gazeopen
+
+# Optional: start at login
+.\install_startup.bat
+```
+
+## Controls
+
+| Control | Action |
+|---|---|
+| `Ctrl+Shift+E` | Pause or resume |
+| `Ctrl+Shift+C` | Recalibrate |
+| `Ctrl+Shift+Q` | Quit |
+| `Esc` | Cancels calibration or the zoom lens. Quits only if `esc_quits_globally` is enabled |
+| Look above the top-centre edge for 2 s | Pause or resume without hands |
+| Move the physical mouse | Gaze control yields for 2 s |
+| Tray icon | Status, click mode, zoom assist, recalibrate, quit |
+
+While GazeOpen runs, its hotkeys override the same shortcuts in other apps (for example copy in some terminals uses `Ctrl+Shift+C`). Change them in the config file if that gets in the way.
+
+`Esc` does not quit globally by default because you press it constantly to close dialogs and menus.
+
+## Files on your machine
+
+| Path | Content |
+|---|---|
+| `%LOCALAPPDATA%\GazeOpen\config.json` | Settings |
+| `%LOCALAPPDATA%\GazeOpen\profiles\default.json` | Calibration profile |
+| `%LOCALAPPDATA%\GazeOpen\logs\gazeopen.log` | Rotating log |
+
+## Privacy
+
+GazeOpen never saves or uploads camera frames. Note that Google's MediaPipe package states that its Tasks APIs send performance and usage metrics to Google, while input data is processed on the device. Review the [MediaPipe privacy notice](https://pypi.org/project/mediapipe/) before use; if this matters to you, block the app's outbound network access in Windows Firewall after setup.
+
+## Troubleshooting
+
+| Symptom | Try |
+|---|---|
+| Camera will not open | Check the privacy setting, close other camera apps, set `camera.index` to 1 |
+| Cursor drifts after a while | You moved; press `Ctrl+Shift+C` |
+| Cursor shakes | Lower `filter.min_cutoff` (for example 0.6) |
+| Cursor lags behind | Raise `filter.beta` (for example 0.02) |
+| Ring never fills | Raise `dwell.radius_px` or improve lighting |
+| Accidental clicks | Raise `dwell.dwell_ms` |
+| Nothing happens in one app | It is probably running as administrator |
+
+## Licensing note
+
+PyQt6 is licensed under GPL v3 or a commercial licence. Decide this before distributing GazeOpen to others.
