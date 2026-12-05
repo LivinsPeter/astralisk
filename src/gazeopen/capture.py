@@ -7,6 +7,7 @@ import time
 
 import cv2
 import numpy as np
+from PyQt6.QtCore import QThread, pyqtSignal
 
 
 class CameraCapture:
@@ -64,3 +65,39 @@ class CameraCapture:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+
+class CameraWorker(QThread):
+    """Own camera and landmarker resources on one worker thread."""
+
+    sample_ready = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, index: int, width: int, height: int, fps: int, model_path: object) -> None:
+        super().__init__()
+        from pathlib import Path
+
+        self._camera_args = (index, width, height, fps)
+        self._model_path = Path(model_path)
+        self._stopping = False
+
+    def stop(self) -> None:
+        self._stopping = True
+        self.requestInterruption()
+
+    def run(self) -> None:
+        from gazeopen.landmarks import FaceLandmarker
+
+        try:
+            with CameraCapture(*self._camera_args) as camera, FaceLandmarker(self._model_path) as landmarker:
+                while not self._stopping and not self.isInterruptionRequested():
+                    ok, frame = camera.read(time.monotonic())
+                    if not ok or frame is None:
+                        self.msleep(5)
+                        continue
+                    captured_t = time.monotonic()
+                    sample, _ = landmarker.detect(frame, captured_t)
+                    self.sample_ready.emit(sample)
+        except Exception as exc:
+            logging.getLogger("gazeopen").exception("Camera worker failed")
+            self.failed.emit(str(exc))
