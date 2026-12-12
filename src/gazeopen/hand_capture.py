@@ -14,7 +14,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from gazeopen.capture import CameraCapture
 from gazeopen.config import CameraConfig, HandConfig
-from gazeopen.hand import HandSample, control_gesture, thumb_and_pinch
+from gazeopen.hand import HandSample, control_gesture, thumb_and_pinches
 from gazeopen.landmarks import FaceLandmarker
 from gazeopen.paths import MODEL_PATH
 
@@ -52,14 +52,15 @@ class HandWorker(QThread):
                     image = mp.Image(image_format=mp.ImageFormat.SRGB,
                                      data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                     result = hands.detect_for_video(image, ts)
-                    tip, pinch, aperture = None, 0., 0.
+                    tip, pinch, middle_pinch, aperture = None, 0., 0., 0.
                     if result.hand_landmarks:
                         points = result.hand_landmarks[0]
                         height, width = frame.shape[:2]
-                        thumb, index, index_base, little_base = (
-                            (points[i].x, points[i].y) for i in (4, 8, 5, 17)
+                        thumb, index, middle, index_base, little_base = (
+                            (points[i].x, points[i].y) for i in (4, 8, 12, 5, 17)
                         )
-                        tip, pinch = thumb_and_pinch(thumb, index, index_base, little_base, width, height)
+                        tip, pinch, middle_pinch = thumb_and_pinches(
+                            thumb, index, middle, index_base, little_base, width, height)
                         if tip is not None:
                             safety, _ = face.detect(frame, t)
                             aperture = safety.aperture if safety.face_found else 0.
@@ -67,7 +68,8 @@ class HandWorker(QThread):
                         [(p.x, p.y, p.z) for p in result.hand_world_landmarks[0]],
                         self.settings.straight_digit_ratio,
                     ) if result.hand_world_landmarks else None
-                    self.latest.append(HandSample(t, tip, pinch, aperture, gesture == "pause", gesture == "quit"))
+                    self.latest.append(HandSample(t, tip, pinch, aperture, gesture == "pause", gesture == "quit",
+                                                  middle_pinch))
         except Exception as exc:
             logging.getLogger("gazeopen").exception("Hand camera worker failed")
             self.failed.emit(str(exc))

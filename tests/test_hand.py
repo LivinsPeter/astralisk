@@ -6,7 +6,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication
 
 from gazeopen.config import AppConfig, HandConfig
-from gazeopen.hand import HandPointer, HandSample, control_gesture, open_hand, thumb_and_pinch
+from gazeopen.hand import HandPointer, HandSample, control_gesture, open_hand, thumb_and_pinches
 from gazeopen.hand_runtime import HandSession
 from gazeopen.platform_win.dpi import enable_dpi_awareness
 
@@ -17,7 +17,7 @@ def calibrated() -> HandPointer:
         action = pointer.update(HandSample(i/30, (.4, .6), .6, .28))
         if i < 90:
             assert action.position is None
-    assert action.position == (.5, .5) and not action.click
+    assert action.position == (.5, .5) and not action.click_count
     return pointer
 
 
@@ -25,11 +25,11 @@ def test_index_closes_pinch_without_moving_thumb_pointer() -> None:
     pointer = calibrated()
     clicks = []
     for frame, index_x in enumerate((.70, .62, .60, .70, .60), 1):
-        tip, ratio = thumb_and_pinch((.60, .60), (index_x, .60), (.52, .70),
+        tip, ratio, middle = thumb_and_pinches((.60, .60), (index_x, .60), (.8, .55), (.52, .70),
                                      (.64, .70), 1280, 720)
-        action = pointer.update(HandSample(3 + frame / 30, tip, ratio, .28))
+        action = pointer.update(HandSample(3 + frame / 30, tip, ratio, .28, middle_pinch=middle))
         assert action.position == pytest.approx((.5, .5))
-        clicks.append(action.click)
+        clicks.append(action.click_count)
     assert clicks == [False, True, False, False, True]
 
 
@@ -42,6 +42,27 @@ def test_fixed_box_clamps_and_survives_loss_until_recenter() -> None:
     p.recenter()
     assert p.center is None
     assert p.update(HandSample(3.5, (.4, .6), .6, .28)).position is None
+
+
+def test_middle_pinch_sends_one_native_double_click_at_thumb() -> None:
+    enable_dpi_awareness()
+    app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+    with patch("gazeopen.hand_runtime.primary_size", return_value=(101, 101)):
+        session = HandSession(AppConfig(), True)
+    session.pointer = calibrated()
+    session.hotkeys = Mock(quit_hotkey_ready=True)
+    session.mouse = Mock()
+    session.mouse.position.return_value = (50, 50)
+    for frame, middle_x in enumerate((.7, .61, .61, .61, .7), 1):
+        tip, index, middle = thumb_and_pinches((.6, .6), (.7, .6), (middle_x, .6),
+                                              (.52, .7), (.64, .7), 1280, 720)
+        t = 3 + frame/30
+        session.worker.latest.append(HandSample(t, tip, index, .28, middle_pinch=middle))
+        with patch("gazeopen.hand_runtime.time.monotonic", return_value=t):
+            session.tick()
+    session.mouse.click.assert_called_once_with(2)
+    assert all(move.args == (50, 50) for move in session.mouse.move.call_args_list)
+    session.close()
 
 
 def test_countdown_requires_continuous_steady_interior_fingertip() -> None:
@@ -57,12 +78,12 @@ def test_countdown_requires_continuous_steady_interior_fingertip() -> None:
 
 def test_pinch_hysteresis_and_holds_require_new_release() -> None:
     p = calibrated()
-    clicks = [p.update(HandSample(3+i/30, (.4, .6), pinch, .28)).click
+    clicks = [p.update(HandSample(3+i/30, (.4, .6), pinch, .28)).click_count
               for i, pinch in enumerate((.2, .3, .19, .6, .2), 1)]
     assert clicks == [True, False, False, False, True]
     assert p.update(HandSample(3.2, (.4, .6), .65, .04)).position is None
     assert p.update(HandSample(3.25, (.4, .6), .65, .28)).position is None
-    assert not p.update(HandSample(3.35, (.4, .6), .18, .28)).click
+    assert not p.update(HandSample(3.35, (.4, .6), .18, .28)).click_count
 
 
 def test_manual_override_blocks_move_and_discards_pinch() -> None:
@@ -161,7 +182,7 @@ def test_latched_palm_pause_and_linear_response_after_resume() -> None:
     assert not session.paused
     assert session.pointer.center == (.4, .6)
     action = session.pointer.update(HandSample(3.3, (.51, .475), .15, .28))
-    assert not action.click
+    assert not action.click_count
     assert action.position == pytest.approx((.75, .25))
     edge = session.pointer.update(HandSample(3.31, (.9, .6), .6, .28))
     assert edge.position == (1., .5)

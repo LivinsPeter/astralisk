@@ -161,15 +161,16 @@ class HandSession(QDialog):
             return
         x, y = (round(p * (extent - 1)) for p, extent in zip(action.position, self.screen_size))
         if self.mouse is None:
-            if action.click:
-                logging.getLogger("gazeopen").info("Hand dry-run would click once at (%d, %d)", x, y)
+            if action.click_count:
+                logging.getLogger("gazeopen").info("Hand dry-run would click x%d at (%d, %d)", action.click_count, x, y)
             return
         if not self.mouse.move(x, y):
             self.fail("Windows could not move the pointer")
             return
         self.expected = (x, y)
-        if action.click and self.mouse.position() == self.expected and not self.mouse.click(1):
-            self.fail("Windows could not send the click")
+        if action.click_count and self.mouse.position() == self.expected:
+            if not self.mouse.click(action.click_count):
+                self.fail("Windows could not send the click")
 
     def start(self) -> None:
         if not HAND_MODEL.is_file():

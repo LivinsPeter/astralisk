@@ -99,3 +99,16 @@ linear thumb-to-screen mapping. Pure suite: 72 passed, 2 deselected in 3.04s.
 Hand pointer now toggles pause/resume once per open-palm presentation. A visible
 relaxed hand for 0.25 s rearms the gesture. Pure suite: 73 passed, 2 deselected in
 3.06s. Live check: open, relax, open again, then relax and aim.
+
+User confirmed hand pause/resume and index-pinch single click. Added a dedicated
+middle-finger-to-thumb pinch for a native double-click while the index stays clear.
+Pure suite: 74 passed, 2 deselected in 3.03s. Live folder-opening check pending.
+
+User confirmed live folder opening with the middle pinch. Hand mode now supports
+a ring-to-thumb pinch for a secondary click as a requested exception to the original
+scope. An ambiguous pinch requires release before retrying. Pure suite: 78 passed,
+2 deselected in 3.11s. Opening a folder context menu on the live desktop is pending.
+
+Removed the ring-pinch right-click at the user's request after reported accidental
+pauses. Restored index-pinch single click and middle-pinch double click behavior.
+Pure suite: 74 passed, 2 deselected in 3.12s.
