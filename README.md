@@ -95,6 +95,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\python.exe scripts\download_model.py
+.\.venv\Scripts\python.exe scripts\download_model.py --model hand
 .\.venv\Scripts\python.exe scripts\verify_camera.py
 
 # Safe first run: shows the overlay, never moves or clicks the mouse
@@ -108,6 +109,20 @@ py -3.12 -m venv .venv
 ```
 
 ## Controls
+
+Run `.\.venv\Scripts\python.exe -m gazeopen` and select **Start vision (gaze)** or
+**Start hand pointer**. The picker opens before the webcam starts. Closing it exits.
+Gaze uses your current settings and calibration profile. Voice is coming later.
+
+For hand control, keep your face visible, separate your thumb and index finger, and
+hold your fingertip still for the three-second countdown. The white dot shows your
+fingertip and the outlined box maps to the primary screen. After the countdown, your
+starting position maps to screen center. Move your finger right to move the cursor
+right. Bring your thumb and index fingertip together for one primary click. Separate
+them before the next click. Lowering your hand suspends input and preserves the box.
+Use **Recenter** or `Ctrl+Shift+C` to set a new center. Move your mouse or touchpad
+to take over, use `Ctrl+Shift+E` to pause, or `Ctrl+Shift+Q` to quit.
+In `--dry-run`, the guide works and pinches are logged without sending mouse input.
 
 For a steadier pointer while holding your gaze on an icon, start with
 `.\.venv\Scripts\python.exe -m gazeopen --sensitivity low`.

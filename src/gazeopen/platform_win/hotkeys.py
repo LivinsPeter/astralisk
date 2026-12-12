@@ -94,7 +94,7 @@ class HotkeyThread(QThread):
             self._ready.set()
             self.registered.emit(self._quit_ok)
             message = wintypes.MSG()
-            while True:
+            while not self.isInterruptionRequested():
                 result = user32.GetMessageW(ctypes.byref(message), None, 0, 0)
                 if result <= 0:
                     break

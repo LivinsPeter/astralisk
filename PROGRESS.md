@@ -57,3 +57,22 @@ capture and selection geometry. The nearby clickable item still gates zoom.
 
 Taskbar icons and window close, minimize, and maximize buttons remain difficult
 to aim at. The user is satisfied with large-icon opening and has deferred further calibration.
+
+## Prototype control picker
+
+At the user's request, the terminal command now opens a small control picker.
+Selecting Vision starts the existing gaze runtime with its saved settings and manual
+override. User verified that the picker and touchpad override work for gaze.
+Windows login startup is deferred.
+
+Hand pointer is now selectable. Its session profile is a fixed movement box
+(44% of camera width, 50% of height) and an eye-aperture baseline collected
+during the steady three-second countdown. Its pinch thresholds use thumb-to-index
+distance divided by palm width. Crossing 0.28 triggers a single primary click
+after release at 0.48. Mouse/touchpad override uses the existing safety settings.
+Hand mode uses the existing Python packages and the official MediaPipe hand model.
+This prototype extension was requested separately from Phase 5.
+
+Pure tests: 68 passed, 2 deselected. The installed hand model loaded and returned
+zero hands for a synthetic blank frame. Live checks pending: lock the box, reach
+all edges, pinch/hold/release, lower and raise the hand, recenter, and test takeover.

@@ -82,6 +82,20 @@ class HotkeysConfig:
 
 
 @dataclass(frozen=True)
+class HandConfig:
+    box_width: float = 0.44
+    box_height: float = 0.50
+    steady_radius: float = 0.018
+    countdown_s: float = 3.0
+    pinch_close: float = 0.28
+    pinch_open: float = 0.48
+    stale_s: float = 0.30
+    post_blink_s: float = 0.10
+    initial_aperture: float = 0.28
+    poll_ms: int = 16
+
+
+@dataclass(frozen=True)
 class StartupConfig:
     start_paused: bool = False
 
