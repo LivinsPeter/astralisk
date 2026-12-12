@@ -67,5 +67,9 @@ No administrator prompt, activation command, or voice download is required.
   error printed by setup. Create a fresh checkout if you copied a virtual
   environment from another PC. Never copy a `.venv` or someone else's gaze profile.
 
-Hand pointer uses its own countdown when selected. For optional offline voice setup,
-see the [README](README.md#offline-voice-and-hand).
+For voice control, choose **Start voice pointer**. Enable microphone access for
+desktop apps and use an English Windows desktop speech recognizer. Your saved face
+profile supplies the blink check. Say **resume pointer**, **show grid**, and a
+number from **one** to **nine** to aim. Say **double click** to open a folder.
+See [Voice pointer](README.md#voice-pointer) for all commands. Hand pointer has
+its own separate countdown.

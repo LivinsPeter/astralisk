@@ -27,7 +27,7 @@ class ControlPicker(QDialog):
         hand = QPushButton("Start hand pointer")
         hand.clicked.connect(self.select_hand)
         layout.addWidget(hand)
-        voice = QPushButton("Offline voice + hand pointer")
+        voice = QPushButton("Start voice pointer")
         voice.clicked.connect(self.select_voice)
         layout.addWidget(voice)
         layout.addWidget(QLabel("Move the mouse or touchpad to take over."))

@@ -14,7 +14,7 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-gazeopen = ["offline_listen.ps1"]
+gazeopen = ["offline_listen.ps1", "voice_listen.ps1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

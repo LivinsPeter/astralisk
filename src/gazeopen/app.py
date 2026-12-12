@@ -192,10 +192,19 @@ def run(dry_run: bool = False, recalibrate: bool = False, debug: bool = False,
         picker = ControlPicker()
         if picker.exec() != QDialog.DialogCode.Accepted:
             return 0
-        if picker.mode in ("hand", "voice"):
+        if picker.mode == "voice":
+            from gazeopen.voice_runtime import run_voice
+            config = load_config()
+            profile = _load_or_calibrate(config, primary_size(), logger, recalibrate)
+            if profile is None:
+                return 0
+            aperture = float(profile["aperture_median"])
+            if aperture <= 0 or not profile.get("setup_key"):
+                QMessageBox.warning(None, "Voice setup", "A matching face calibration is required. Restart with --recalibrate.")
+                return 1
+            return run_voice(app, config, dry_run, aperture)
+        if picker.mode == "hand":
             from gazeopen.hand_runtime import run_hand
-            if picker.mode == "voice":
-                return run_hand(app, load_config(), dry_run, voice=True)
             return run_hand(app, load_config(), dry_run)
         return _run_gaze(app, logger, dry_run, recalibrate, sensitivity)
     finally:

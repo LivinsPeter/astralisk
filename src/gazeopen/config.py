@@ -129,6 +129,11 @@ SENSITIVITY_FACTORS = {"low": 0.5, "normal": 1.0, "high": 2.0}
 
 @dataclass(frozen=True)
 class VoiceConfig:
+    pointer_confidence: float = 0.75
+    max_command_s: float = 5.0
+    stale_s: float = 0.35
+    post_blink_s: float = 0.10
+    poll_ms: int = 40
     command_confidence: float = 0.55
     context_tokens: int = 2048
     reply_tokens: int = 96

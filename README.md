@@ -113,38 +113,34 @@ py -3.12 -m venv .venv
 ## Controls
 
 Run `.\.venv\Scripts\python.exe -m gazeopen` and select **Start vision (gaze)**,
-**Start hand pointer**, or **Offline voice + hand pointer**. The picker opens before
+**Start hand pointer**, or **Start voice pointer**. The picker opens before
 the webcam starts. Closing it exits. Gaze uses your current settings and calibration profile.
 
-### Offline voice and hand
+### Voice pointer
 
-On a fresh checkout, install the optional CPU runtime and download the local
-1.12 GB Qwen2.5 1.5B Instruct model once:
+Choose **Start voice pointer** and wait for **Paused**. On first use, follow the
+face calibration prompt. The webcam checks face presence and blinks. All targeting
+comes from speech. The pointer uses the installed English Windows desktop speech
+recognizer and the default microphone. Enable desktop microphone and camera access
+in Windows Settings. Commands run locally with the standard project installation.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt
-.\.venv\Scripts\python.exe scripts\download_model.py --model voice
-```
+1. Say **resume pointer**, then **show grid**. Nine numbered cells cover the primary screen.
+2. Say a number from **one** to **nine**. The cursor goes to that cell's center.
+   Repeat with the smaller grid until the cursor is on the item. **Show grid**
+   starts again from the whole screen. **Cancel grid** clears the selection.
+3. For a one-physical-pixel adjustment say **nudge left**, **nudge right**,
+   **nudge up** or **nudge down**. This hides the grid and keeps the target.
+4. Say **click**, **double click**, **right click**, **scroll up** or **scroll down**.
+   A number only aims. A click requires its own spoken command.
+5. Say **pause pointer** or **quit pointer**. The configured pause and quit
+   shortcuts also work. Moving your physical mouse takes over and clears the
+   selection. Once it stops, say **show grid** to target again.
 
-Choose **Offline voice + hand pointer**. Complete the thumb countdown and wait
-for **Listening • offline**. Ask “How do I double-click with my hand?” and then
-“What about with my voice?” The local model uses recent turns as context. Windows
-recognizes speech through the default microphone and speaks the reply through the
-default output device. Install an English Windows desktop speech recognizer and
-voice, and enable microphone access for desktop apps. The microphone listens
-between replies. **Stop spoken reply** lets you take the next turn early.
-
-For desktop actions, aim with your thumb and say **click here**, **open this**,
-**right-click here**, **scroll up**, or **scroll down**. The cursor holds the
-speech-start position during recognition. Moving the physical mouse or losing
-tracking cancels the target. **Pause pointer** and **resume pointer** control the
-hand session. Questions go to the local model; only recognized command phrases can
-request input. Voice actions respect dry-run. Audio, transcripts, and conversation
-history are processed locally, and dialogue history lasts only for this session.
-
-To verify the local speech and model setup without using the webcam or microphone,
-run `.\.venv\Scripts\python.exe scripts\verify_voice.py`. It feeds two synthesized
-questions to the recognizer, mutes reply playback, and prints the conversation.
+Use `--dry-run` for a first trial. Look for the on-screen target and the recognized
+command in the voice window. If a command is held, face the camera, keep your eyes
+open and repeat. Speech clarity and microphone placement affect recognition.
+To check the recognizer using synthesized speech, run
+`.\.venv\Scripts\python.exe scripts\verify_voice_pointer.py`.
 
 ### Hand pointer
 
