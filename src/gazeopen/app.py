@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import QApplication
 
 from gazeopen.calibration.profile import load_profile
 from gazeopen.capture import CameraWorker
-from gazeopen.config import AppConfig, load_config
+from gazeopen.config import AppConfig, load_config, with_sensitivity
 from gazeopen.controller import Controller, State
 from gazeopen.logging_setup import configure_logging
 from gazeopen.paths import MODEL_PATH, profiles_dir
@@ -23,6 +23,10 @@ from gazeopen.platform_win.hotkeys import HotkeyThread, arm_quit_watchdog
 from gazeopen.platform_win.screen import primary_size
 from gazeopen.platform_win.single_instance import SingleInstance
 from gazeopen.platform_win.mouse import Win32Mouse
+from gazeopen.platform_win.hotkeys import escape_pressed
+from gazeopen.platform_win.window_probe import class_chain_at, clickable_item_center_near
+from gazeopen.ui.lens import ZoomLens
+from gazeopen.ui.overlay import OverlayWindow
 
 
 class DryRunMouse:
@@ -47,10 +51,11 @@ class ConsoleView:
 
 
 class Runtime(QObject):
-    def __init__(self, app:QApplication, controller:Controller, camera:CameraWorker, hotkeys:HotkeyThread, logger:logging.Logger, config:AppConfig, screen_size:tuple[int,int])->None:
+    def __init__(self, app:QApplication, controller:Controller, camera:CameraWorker, hotkeys:HotkeyThread, logger:logging.Logger, config:AppConfig, screen_size:tuple[int,int], overlay:OverlayWindow, lens:ZoomLens)->None:
         super().__init__()
         self.app,self.controller,self.camera,self.hotkeys,self.logger=app,controller,camera,hotkeys,logger
         self.config,self.screen_size=config,screen_size
+        self.overlay,self.lens=overlay,lens
         self._calibration_process:subprocess.Popen|None=None
         self._watchdog=None
         hotkeys.activated.connect(self._hotkey)
@@ -81,6 +86,7 @@ class Runtime(QObject):
         if self._calibration_process is not None or self.controller.state==State.CALIBRATING:
             return
         self.controller.begin_calibration()
+        self.overlay.hide()
         self.camera.stop()
         self.camera.wait()
         try:
@@ -122,6 +128,8 @@ class Runtime(QObject):
 
     def shutdown(self)->None:
         self.controller.pause()
+        self.lens.hide()
+        self.overlay.hide()
         self.camera.stop()
         self.camera.wait()
         if self._calibration_process is not None and self._calibration_process.poll() is None:
@@ -152,7 +160,8 @@ def _load_or_calibrate(config:AppConfig, screen_size:tuple[int,int], logger:logg
     return profile
 
 
-def run(dry_run:bool=False,recalibrate:bool=False,debug:bool=False)->int:
+def run(dry_run: bool = False, recalibrate: bool = False, debug: bool = False,
+        *, sensitivity: str = "normal") -> int:
     enable_dpi_awareness()
     logger=configure_logging(logging.DEBUG if debug else logging.INFO)
     instance=SingleInstance()
@@ -160,7 +169,8 @@ def run(dry_run:bool=False,recalibrate:bool=False,debug:bool=False)->int:
         instance.close()
         return 0
     try:
-        config=load_config()
+        config = with_sensitivity(load_config(), sensitivity)
+        logger.info("Pointer sensitivity: %s", sensitivity)
         size=primary_size()
         profile=_load_or_calibrate(config,size,logger,recalibrate)
         app=QApplication(sys.argv[:1])
@@ -170,9 +180,14 @@ def run(dry_run:bool=False,recalibrate:bool=False,debug:bool=False)->int:
         hotkeys.wait_ready()
         mouse=DryRunMouse(logger) if dry_run else Win32Mouse(logger)
         view=ConsoleView(logger)
-        controller=Controller(config,profile["model"],size,mouse,view,time.monotonic,logger,dry_run,hotkeys.quit_hotkey_ready)
+        overlay=OverlayWindow()
+        controller:Controller
+        lens=ZoomLens(overlay,lambda:controller.cancel_zoom())
+        controller=Controller(config,profile["model"],size,mouse,view,time.monotonic,logger,dry_run,hotkeys.quit_hotkey_ready,
+                              overlay=overlay,lens=lens,profile_error_px=float(profile["median_error_px"]),class_chain_at=class_chain_at,
+                              clickable_target_near=clickable_item_center_near,escape_pressed=escape_pressed)
         controller.set_profile_aperture(float(profile["aperture_median"]))
-        runtime=Runtime(app,controller,CameraWorker(config.camera.index,config.camera.width,config.camera.height,config.camera.fps,MODEL_PATH),hotkeys,logger,config,size)
+        runtime=Runtime(app,controller,CameraWorker(config.camera.index,config.camera.width,config.camera.height,config.camera.fps,MODEL_PATH),hotkeys,logger,config,size,overlay,lens)
         controller.start()
         def main_exception(kind:type[BaseException],value:BaseException,traceback:object)->None:
             logger.error("Unhandled main-thread exception",exc_info=(kind,value,traceback))

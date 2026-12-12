@@ -17,6 +17,8 @@ A plain webcam is far less precise than a dedicated infrared eye tracker. Expect
 2. **Zoom assist** turns on automatically when that error is high: the first dwell magnifies the area, the second dwell picks the target inside the magnified view.
 3. **Larger icons help.** On the Desktop, hold `Ctrl` and scroll to enlarge icons; display scaling of 150% also helps.
 
+When zoom assist is enabled, GazeOpen opens the lens when Windows UI Automation finds an enabled clickable control within 160 px of the dwell point. If no supported control is found, it performs the normal dwell click. If the ring starts on a neighboring icon, look at the intended icon **inside the magnified image**. A shift larger than the dwell radius moves the ring there and restarts its progress. Smaller movements use your fine-control sensitivity while the ring fills.
+
 Do not rely on GazeOpen as your only way to operate the computer until you have measured its accuracy on your own setup.
 
 ## Architecture
@@ -106,6 +108,12 @@ py -3.12 -m venv .venv
 ```
 
 ## Controls
+
+For a steadier pointer while holding your gaze on an icon, start with
+`.\.venv\Scripts\python.exe -m gazeopen --sensitivity low`.
+Low smooths small gaze movements more and reduces movement inside the zoom lens.
+High responds faster. Normal (the default) uses your current settings.
+Each choice applies only to that run and keeps the full desktop reachable.
 
 | Control | Action |
 |---|---|

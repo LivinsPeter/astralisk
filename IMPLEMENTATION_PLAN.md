@@ -215,7 +215,7 @@ Complete hands-free opening with visible feedback.
 ### Tests
 - `test_zoom.py`: rectangles stay on screen at all four corners; `lens_to_screen` of the lens centre equals the source centre.
 - `test_click_mode.py`: forced modes; chain containing `SHELLDLL_DefView` gives 2 in auto; `Shell_TrayWnd` gives 1.
-- `test_overlay_desktop.py` (`desktop`): open a target widget, place the overlay over it, inject a double-click at the centre with `mouse.click(2)`, and assert the target received `mouseDoubleClickEvent`. This proves click-through and double-click together.
+- `test_overlay_desktop.py` (`desktop`): open a target widget, place the overlay over it, inject two clicks at the centre with `mouse.click(2)`, and assert the Windows hit-test reaches the target and it receives both click sequences. A Qt test widget may not expose a native double-click notification, so accept either two press/release pairs or a press/release/double/release sequence.
 
 ### Verification / acceptance criteria
 **Automated:** `PY -m pytest -q` and `PY -m pytest -q -m desktop` exit 0.
@@ -225,7 +225,7 @@ Complete hands-free opening with visible feedback.
 - [ ] Dwelling on a large Desktop folder opens it exactly once (two dwells when zoom assist is on).
 - [ ] Dwelling on a Taskbar icon single-clicks it.
 - [ ] Continuing to stare does not click again.
-- [ ] With zoom assist on, the lens appears, a second dwell hits the intended small target, and looking away cancels.
+  - [ ] With zoom assist on, the lens appears only near an enabled UI Automation clickable item, magnifies the area around the first dwell, uses reduced fine-control sensitivity, and looking away cancels.
 - [ ] Out of 20 attempts on Desktop icons, record how many hit the intended one in `PROGRESS.md`. Target: at least 16. If lower, tune per README and record the settings.
 
 ---

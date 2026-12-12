@@ -430,11 +430,11 @@ In `auto`: take the window under the target (`WindowFromPoint`), walk up with `G
 
 `zoom_assist.mode` is `auto`, `on` or `off`. `auto` enables it when `profile.median_error_px > zoom_assist.auto_threshold_px`.
 
-1. First dwell fires at point P. No click.
-2. Lens size is 60% of screen width and height. Source size is lens size / `zoom`. Both rectangles are centred on P, then shifted to stay on screen.
+1. When the first dwell fires at point P, use Windows UI Automation to look for an enabled item supporting Invoke, SelectionItem, Toggle or ExpandCollapse within `clickable_radius_px`. Search P, then rings at half and full radius. If none is found or UI Automation is unavailable, skip the lens and click at P normally.
+2. If an item is found, center the source and lens on the first dwell point P. Use the nearby item only to decide whether to open zoom. Lens size is 60% of screen width and height. Source size is lens size / `zoom`. Both rectangles are shifted to stay on screen.
 3. Capture the source with `QScreen.grabWindow` (logical coordinates) and show it enlarged in the lens window.
-4. A fresh `DwellDetector` (same settings, no inherited lock or cooldown) runs on gaze inside the lens.
-5. Map the fired lens point L: `target = source_origin + (L - lens_origin) / zoom`.
+4. During zoom, require gaze inside the lens rectangle. Start the ring at P's position in the enlarged image. Reduce small movements around that fixation by `fine_control_gain` (default 0.25). A gaze shift beyond the dwell radius establishes a new fixation at the gaze point and restarts the lens dwell.
+5. Map the fired fine-control lens point L: `target = source_origin + (L - lens_origin) / zoom`. Within a fixation, effective target movement is `fine_control_gain / zoom` of raw gaze movement.
 6. Hide the lens, move the cursor to `target`, choose the click type there, click.
 7. Cancel without clicking if gaze stays outside the lens for 1 s, after `timeout_ms`, on `Esc`, or on pause.
 
@@ -498,7 +498,7 @@ Within ACTIVE, `face_lost`, `blink` and `manual_override` are temporary **holds*
   "filter": {"min_cutoff": 1.0, "beta": 0.007, "d_cutoff": 1.0},
   "dwell": {"radius_px": 60, "dwell_ms": 1200, "grace_ms": 150, "cooldown_ms": 1500, "rearm_factor": 1.5},
   "click": {"mode": "auto"},
-  "zoom_assist": {"mode": "auto", "zoom": 3.0, "auto_threshold_px": 50, "timeout_ms": 6000},
+  "zoom_assist": {"mode": "auto", "zoom": 3.0, "auto_threshold_px": 50, "timeout_ms": 6000, "clickable_radius_px": 160.0, "fine_control_gain": 0.25},
   "pause_zone": {"enabled": true, "dwell_ms": 2000, "height_px": 40, "width_fraction": 0.2},
   "safety": {"manual_override_ms": 2000, "manual_override_px": 8, "esc_quits_globally": false},
   "hotkeys": {"toggle": "ctrl+shift+e", "calibrate": "ctrl+shift+c", "quit": "ctrl+shift+q"},

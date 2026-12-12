@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from gazeopen.paths import config_path
@@ -55,6 +55,8 @@ class ZoomAssistConfig:
     zoom: float = 3.0
     auto_threshold_px: int = 50
     timeout_ms: int = 6000
+    clickable_radius_px: float = 160.0
+    fine_control_gain: float = 0.25
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,24 @@ class AppConfig:
 
 def defaults() -> AppConfig:
     return AppConfig()
+
+
+SENSITIVITY_FACTORS = {"low": 0.5, "normal": 1.0, "high": 2.0}
+
+
+def with_sensitivity(config: AppConfig, sensitivity: str) -> AppConfig:
+    """Adjust tracking response and lens gain for this run only."""
+    factor = SENSITIVITY_FACTORS[sensitivity]
+    if sensitivity == "normal":
+        return config
+    tracking_filter = replace(
+        config.filter,
+        min_cutoff=config.filter.min_cutoff * factor,
+        beta=config.filter.beta * factor,
+    )
+    lens_gain = min(1.0, config.zoom_assist.fine_control_gain * factor)
+    return replace(config, filter=tracking_filter,
+                   zoom_assist=replace(config.zoom_assist, fine_control_gain=lens_gain))
 
 
 def load_config(path: Path | None = None) -> AppConfig:

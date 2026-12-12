@@ -31,3 +31,29 @@
 - [x] User tested Esc in Notepad Find while GazeOpen was running; Find closed and GazeOpen remained running.
 
 
+| 4 | awaiting-human | 2026-12-12 | Dwell opening and zoom assist implemented. Latest pure suite: 61 passed, 2 deselected. User estimates 16–17 intended openings out of 20 with enlarged Desktop icons after the zoom fixes. Remaining behavior checks are listed below. |
+
+## Phase 4 human checks
+
+With enlarged Desktop icons, the user estimates about 5 intended openings in 10 attempts.
+Holding the pointer on an icon during dwell was difficult. This is the baseline before
+startup sensitivity presets. Normal uses the existing configuration. Low and high scale
+filter responsiveness and lens gain by 0.5 and 2 respectively (lens gain capped at 1).
+In a subsequent 20 attempts with large icons, the user estimates about 14 intended
+openings (target 16). The main difficulty was switching from the neighboring icon
+in a column at the extreme left after zoom opened. The preset used was not reported.
+Updated the zoom ring to start on the magnified item and to restart dwell where the
+user looks after a larger gaze shift. Repeat the 20 attempts with this correction.
+
+The user reports that switching from I2 to I1 now works. A dwell beside a folder
+could open a view of another area. The lens now uses the first dwell position for
+capture and selection geometry. The nearby clickable item still gates zoom.
+
+- [x] User ran `\.venv\Scripts\python.exe -m pytest -q -m desktop`: 2 passed, 51 deselected in 2.78s; overlay click-through and cursor movement verified.
+- [ ] Verify overlay follows the cursor, dwell progress is smooth, and it does not block physical clicks.
+- [ ] Verify dwell opens Desktop folders once, Taskbar items single-click, and continued staring does not repeat clicks.
+- [ ] Verify that dwelling beside a folder within 160 px opens a lens showing that area, a second dwell selects the magnified folder, and looking away cancels. Verify zoom skips areas with no nearby clickable item.
+- [x] User estimates 16–17 intended Desktop icon openings out of 20 with enlarged icons, meeting the target of 16 by their estimate. Sensitivity preset not reported.
+
+Taskbar icons and window close, minimize, and maximize buttons remain difficult
+to aim at. The user is satisfied with large-icon opening and has deferred further calibration.
