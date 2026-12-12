@@ -112,3 +112,43 @@ scope. An ambiguous pinch requires release before retrying. Pure suite: 78 passe
 Removed the ring-pinch right-click at the user's request after reported accidental
 pauses. Restored index-pinch single click and middle-pinch double click behavior.
 Pure suite: 74 passed, 2 deselected in 3.12s.
+
+## Offline conversation with hand control
+
+The picker now offers Offline voice + hand pointer. Windows desktop speech
+recognition and SAPI handle audio locally. The optional llama-cpp-python CPU
+runtime and pinned Qwen2.5 1.5B Instruct model were installed with permission.
+The model is 1,117,320,736 bytes and passed its SHA-256 check. Runtime 0.3.38
+failed on this CPU with an illegal instruction; 0.3.2 passed real inference.
+Recent dialogue stays in memory. Replies play sentence by sentence. This first
+version takes turns listening and speaking and offers a Stop spoken reply button.
+
+Spoken click, double-click, secondary click and scrolling use the target at
+speech onset plus fresh hand safety checks. Hand gestures are unchanged. The
+voice-only secondary click and scrolling extend the original gaze scope.
+No cloud service, new hand gesture, or startup integration was added.
+
+Verification: pytest -q reported 91 passed, 2 deselected in 3.00s. pip check
+reported No broken requirements found. scripts/verify_voice.py completed two
+offline turns with synthesized input and muted Windows playback. It recognized
+"How do I open a folder" and the follow-up "Can you say that again"; both replies
+described aiming with the thumb and saying "open this". Verified speech playback
+completion before opening the next microphone turn after fixing a SAPI timing race.
+Remaining human check: recognition with the actual microphone, audible reply
+latency while tracking the hand, and pointing at a folder for a spoken right-click.
+
+## New-computer gaze onboarding
+
+Added setup.cmd and NEW_USER_SETUP.md for installing the pinned dependencies
+and face/hand models into a fresh checkout. Selecting gaze with no compatible
+local profile guides the user through calibration and goes straight into the
+normal countdown. Reuse now checks the computer name and ordered Windows camera
+inventory as well as screen size, configured camera index and frame size. A legacy
+profile or unavailable device identity prompts calibration. This check runs at
+startup; physically moving a webcam still requires manual recalibration.
+
+Pure and offscreen checks: 99 passed, 2 deselected in 4.70s. pip check: No broken
+requirements found. The new tests simulate first use, profile reuse, cancellation
+and camera changes, and verify guided calibration saves and returns without the
+standalone preview. A clean install and live calibration on a second PC remain
+human checks. No startup-folder or voice changes were made for this request.

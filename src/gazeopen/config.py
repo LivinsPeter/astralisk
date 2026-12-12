@@ -21,6 +21,7 @@ class CameraConfig:
 class CalibrationConfig:
     points: int = 9
     head_motion: bool = True
+    camera_timeout_s: float = 15.0
 
 
 @dataclass(frozen=True)
@@ -124,6 +125,17 @@ def defaults() -> AppConfig:
 
 
 SENSITIVITY_FACTORS = {"low": 0.5, "normal": 1.0, "high": 2.0}
+
+
+@dataclass(frozen=True)
+class VoiceConfig:
+    command_confidence: float = 0.55
+    context_tokens: int = 2048
+    reply_tokens: int = 96
+    history_messages: int = 6
+    message_chars: int = 512
+    cpu_threads: int = 4
+    temperature: float = 0.5
 
 
 def with_sensitivity(config: AppConfig, sensitivity: str) -> AppConfig:

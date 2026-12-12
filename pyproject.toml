@@ -13,6 +13,9 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+gazeopen = ["offline_listen.ps1"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["desktop: requires an unlocked Windows desktop", "camera: requires a webcam"]

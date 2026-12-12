@@ -6,6 +6,14 @@ This document is the technical contract. `IMPLEMENTATION_PLAN.md` says when to b
 
 Version 1 supports Windows 11 x64, one user, one webcam, the **primary monitor only**. Not in scope: multiple-monitor gaze mapping, right-click, drag, scrolling, text entry, cloud services, packaging as an `.exe`.
 
+The optional **Offline voice + hand pointer** prototype extends that original scope
+with spoken secondary click and scroll. Windows desktop speech recognition and SAPI
+handle audio locally. A separate CPU worker runs a local GGUF model over standard
+input/output and keeps recent dialogue in memory. Only exact spoken command phrases
+can request desktop actions. Model replies are displayed and spoken as text.
+The hand controller captures the eligible pointer target at speech onset and
+rechecks input gates on a fresh hand sample before dispatching an action.
+
 ## 2. Technology choices
 
 | Concern | Choice | Note |

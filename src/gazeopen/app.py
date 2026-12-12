@@ -10,9 +10,11 @@ import time
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from gazeopen.calibration.profile import load_profile
+from gazeopen.calibration.setup import current_setup
+from gazeopen.calibrate import run as calibrate_gaze
 from gazeopen.capture import CameraWorker
 from gazeopen.config import AppConfig, load_config, with_sensitivity
 from gazeopen.controller import Controller, State
@@ -91,7 +93,7 @@ class Runtime(QObject):
         self.camera.stop()
         self.camera.wait()
         try:
-            self._calibration_process=subprocess.Popen([sys.executable,"-m","gazeopen.calibrate","--points",str(self.config.calibration.points)])
+            self._calibration_process=subprocess.Popen([sys.executable,"-m","gazeopen.calibrate","--no-preview","--points",str(self.config.calibration.points)])
         except OSError as exc:
             self.logger.exception("Unable to start recalibration")
             self.controller.calibration_finished(None,cancelled=True)
@@ -117,6 +119,13 @@ class Runtime(QObject):
         else:
             profile,reason=None,"calibration cancelled or failed"
         if profile is not None and reason is None:
+            if profile.get("setup_key") != current_setup():
+                self.controller.pause()
+                self.logger.warning("Camera setup changed during calibration. Restart gaze control.")
+                QMessageBox.warning(None, "Camera setup changed", "Restart GazeOpen with the webcam you want to use.")
+                self.app.quit()
+                return
+            self.controller.profile_error_px = float(profile["median_error_px"])
             self.controller.set_profile_aperture(float(profile["aperture_median"]))
             self.controller.calibration_finished(profile["model"])
         else:
@@ -147,17 +156,25 @@ class Runtime(QObject):
             self._watchdog.cancel()
 
 
-def _load_or_calibrate(config:AppConfig, screen_size:tuple[int,int], logger:logging.Logger, recalibrate:bool)->dict:
+def _load_or_calibrate(config:AppConfig, screen_size:tuple[int,int], logger:logging.Logger, recalibrate:bool)->dict | None:
     path=profiles_dir()/"default.json"
     profile,reason=(None,"recalibration requested") if recalibrate else load_profile(path,screen_size,config.camera.index,(config.camera.width,config.camera.height))
+    identity = current_setup()
+    if profile is not None and reason is None and (identity is None or profile.get("setup_key") != identity):
+        reason = "The camera setup changed or this profile has no matching device information."
     if profile is None or reason is not None:
         logger.warning("Calibration required: %s",reason)
-        result=subprocess.run([sys.executable,"-m","gazeopen.calibrate","--points",str(config.calibration.points)],check=False)
-        if result.returncode:
-            raise RuntimeError("calibration did not complete successfully")
+        prompt = "First gaze setup" if not path.exists() else "New gaze calibration"
+        if QMessageBox.question(None, prompt,
+                                "GazeOpen needs to calibrate for you, this webcam, and the primary screen. "
+                                "Sit comfortably and follow the dots. Start now?") != QMessageBox.StandardButton.Yes:
+            return None
+        if calibrate_gaze(config.calibration.points, preview_after=False):
+            return None
         profile,reason=load_profile(path,screen_size,config.camera.index,(config.camera.width,config.camera.height))
-        if profile is None or reason is not None:
-            raise RuntimeError(f"calibration profile is invalid: {reason}")
+        if profile is None or reason is not None or profile.get("setup_key") != current_setup():
+            QMessageBox.warning(None, "Gaze setup changed", reason or "Restart gaze setup with the same webcam connected.")
+            return None
     return profile
 
 
@@ -175,8 +192,10 @@ def run(dry_run: bool = False, recalibrate: bool = False, debug: bool = False,
         picker = ControlPicker()
         if picker.exec() != QDialog.DialogCode.Accepted:
             return 0
-        if picker.mode == "hand":
+        if picker.mode in ("hand", "voice"):
             from gazeopen.hand_runtime import run_hand
+            if picker.mode == "voice":
+                return run_hand(app, load_config(), dry_run, voice=True)
             return run_hand(app, load_config(), dry_run)
         return _run_gaze(app, logger, dry_run, recalibrate, sensitivity)
     finally:
@@ -188,7 +207,12 @@ def _run_gaze(app: QApplication, logger: logging.Logger, dry_run: bool,
     config = with_sensitivity(load_config(), sensitivity)
     logger.info("Pointer sensitivity: %s", sensitivity)
     size=primary_size()
+    if not MODEL_PATH.is_file():
+        QMessageBox.warning(None, "Gaze setup needed", r"Run .\setup.cmd from the repository folder, then start GazeOpen again.")
+        return 1
     profile=_load_or_calibrate(config,size,logger,recalibrate)
+    if profile is None:
+        return 0
     hotkeys=HotkeyThread({"toggle":config.hotkeys.toggle,"calibrate":config.hotkeys.calibrate,"quit":config.hotkeys.quit})
     hotkeys.start()
     hotkeys.wait_ready()

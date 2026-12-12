@@ -21,9 +21,9 @@ from gazeopen.ui.hand_guide import HandGuide
 
 
 class HandSession(QDialog):
-    def __init__(self, config: AppConfig, dry_run: bool) -> None:
+    def __init__(self, config: AppConfig, dry_run: bool, *, voice: bool = False) -> None:
         super().__init__()
-        self.setWindowTitle("Hand pointer" + (" • dry run" if dry_run else ""))
+        self.setWindowTitle(("Offline voice + hand" if voice else "Hand pointer") + (" • dry run" if dry_run else ""))
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
         self.config = config
         self.settings = HandConfig()
@@ -67,8 +67,41 @@ class HandSession(QDialog):
             layout.addWidget(button)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
+        self.voice = None
+        self.target: tuple[int, int] | None = None
+        self.voice_click: str | None = None
+        self.aim: tuple[int, int] | None = None
+        if voice:
+            from gazeopen.voice_panel import VoicePanel
+            self.voice = VoicePanel()
+            layout.addWidget(self.voice)
+            self.voice.began.connect(self.begin_utterance)
+            self.voice.command.connect(self.voice_command)
+            self.voice.cancelled.connect(self.clear_target)
+            self.voice.failed.connect(self.fail)
+
+    def clear_target(self) -> None:
+        self.target = self.voice_click = self.aim = None
+
+    def begin_utterance(self) -> None:
+        if self.last_frame is not None and time.monotonic() - self.last_frame <= self.settings.stale_s:
+            self.target = self.aim
+
+    def voice_command(self, name: str) -> None:
+        if self.fault:
+            return
+        point_command = name in ("click", "double", "right", "scroll_up", "scroll_down")
+        if point_command and self.target is not None:
+            self.voice_click = name
+            return
+        self.clear_target()
+        if name in ("pause", "resume") and self.paused != (name == "pause"):
+            self.hotkey("toggle")
+        elif point_command and self.voice is not None:
+            self.voice.caption.setText("Aim at a target with hand control active and try again.")
 
     def hotkey(self, name: str) -> None:
+        self.clear_target()
         self.pointer.hold()
         if name == "quit":
             self.timer.stop()
@@ -80,6 +113,7 @@ class HandSession(QDialog):
             self.pointer.recenter()
 
     def fail(self, message: str) -> None:
+        self.clear_target()
         self.fault = message
         self.paused = True
         self.pointer.hold()
@@ -109,6 +143,7 @@ class HandSession(QDialog):
             self.quit_started = None
         if sample is not None:
             if sample.quit_pose and not override and now - sample.time <= self.settings.stale_s:
+                self.clear_target()
                 self.release_started = None
                 self.pointer.hold()
                 if self.quit_started is None:
@@ -137,20 +172,25 @@ class HandSession(QDialog):
                     self.palm_latched = False
                     self.release_started = None
         if self.palm_latched:
+            self.clear_target()
             self.pointer.hold()
             self.status.setText("Paused" if self.paused else "Resumed • relax your hand to aim")
             return
         if self.paused or override:
+            self.clear_target()
             self.pointer.hold()
             self.status.setText("Paused" if self.paused else "Mouse or touchpad in control")
             return
         if sample is None or now - sample.time > self.settings.stale_s:
             if self.last_frame is None or now - self.last_frame > self.settings.stale_s:
+                self.clear_target()
                 self.pointer.hold()
                 self.guide.tip = None
                 self.guide.update()
                 self.status.setText("Waiting for webcam")
             return
+        if self.last_frame is not None and sample.time - self.last_frame > self.settings.stale_s:
+            self.clear_target()
         self.last_frame = sample.time
         action = self.pointer.update(sample)
         self.status.setText(action.status)
@@ -158,18 +198,41 @@ class HandSession(QDialog):
         self.guide.center = self.pointer.center or self.pointer.candidate or sample.tip
         self.guide.update()
         if action.position is None:
+            self.clear_target()
             return
         x, y = (round(p * (extent - 1)) for p, extent in zip(action.position, self.screen_size))
+        clicks = action.click_count
+        secondary = False
+        scroll = None
+        if self.target is not None:
+            x, y = self.target
+            if self.voice_click is None:
+                self.status.setText("Holding spoken target")
+                return
+            secondary = self.voice_click == "right"
+            clicks = 2 if self.voice_click == "double" else 1
+            if self.voice_click in ("scroll_up", "scroll_down"):
+                scroll = self.voice_click == "scroll_up"
+                clicks = 0
+            self.clear_target()
+        self.aim = (x, y)
         if self.mouse is None:
-            if action.click_count:
-                logging.getLogger("gazeopen").info("Hand dry-run would click x%d at (%d, %d)", action.click_count, x, y)
+            if scroll is not None:
+                logging.getLogger("gazeopen").info("Dry-run scroll %s at (%d, %d)", "up" if scroll else "down", x, y)
+            if clicks:
+                logging.getLogger("gazeopen").info("Dry-run %s click x%d at (%d, %d)",
+                                                   "secondary" if secondary else "primary", clicks, x, y)
             return
         if not self.mouse.move(x, y):
             self.fail("Windows could not move the pointer")
             return
         self.expected = (x, y)
-        if action.click_count and self.mouse.position() == self.expected:
-            if not self.mouse.click(action.click_count):
+        if scroll is not None and self.mouse.position() == self.expected:
+            if not self.mouse.scroll(scroll):
+                self.fail("Windows could not scroll")
+        if clicks and self.mouse.position() == self.expected:
+            ok = self.mouse.click(clicks, secondary=True) if secondary else self.mouse.click(clicks)
+            if not ok:
                 self.fail("Windows could not send the click")
 
     def start(self) -> None:
@@ -186,9 +249,13 @@ class HandSession(QDialog):
             return
         self.worker.start()
         self.timer.start(self.settings.poll_ms)
+        if self.voice is not None:
+            self.voice.start()
 
     def stop(self) -> None:
         self.timer.stop()
+        if self.voice is not None:
+            self.voice.shutdown()
         self.paused = True
         self.worker.requestInterruption()
         self.hotkeys.requestInterruption()
@@ -199,8 +266,8 @@ class HandSession(QDialog):
             self.watchdog.cancel()
 
 
-def run_hand(app: QApplication, config: AppConfig, dry_run: bool) -> int:
-    session = HandSession(config, dry_run)
+def run_hand(app: QApplication, config: AppConfig, dry_run: bool, *, voice: bool = False) -> int:
+    session = HandSession(config, dry_run, voice=voice)
     screen = app.primaryScreen()
     app.primaryScreenChanged.connect(session.display_changed)
     if screen is not None:

@@ -27,7 +27,7 @@ def save_profile(profile: dict[str, Any], path: Path) -> None:
 def load_profile(path: Path, screen_size: tuple[int, int], camera_index: int, frame_size: tuple[int, int]) -> tuple[dict[str, Any] | None, str | None]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         return None, f"cannot read profile: {exc}"
     return data, validate_profile(data, screen_size, camera_index, frame_size)
 

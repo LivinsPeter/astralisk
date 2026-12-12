@@ -135,6 +135,7 @@ class Controller:
             self.state = getattr(self, "_previous_state", State.PAUSED)
             self._report()
         elif model is not None:
+            self.state = State.PAUSED
             self.resume()
 
     def fail(self, message: str) -> None:

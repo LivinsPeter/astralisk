@@ -11,7 +11,7 @@ from gazeopen.platform_win.dpi import enable_dpi_awareness
 from gazeopen.ui.picker import ControlPicker
 
 
-@pytest.mark.parametrize("mode", ["close", "gaze", "hand"])
+@pytest.mark.parametrize("mode", ["close", "gaze", "hand", "voice"])
 def test_terminal_picker_starts_only_selected_mode(mode: str) -> None:
     enable_dpi_awareness()
     qt = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
@@ -25,7 +25,8 @@ def test_terminal_picker_starts_only_selected_mode(mode: str) -> None:
         buttons = picker.findChildren(QPushButton)
         choices.update((button.text(), button.isEnabled()) for button in buttons)
         if mode != "close":
-            label = "Start hand pointer" if mode == "hand" else "Start vision (gaze)"
+            label = {"hand": "Start hand pointer", "gaze": "Start vision (gaze)",
+                     "voice": "Offline voice + hand pointer"}[mode]
             next(button for button in buttons if button.text() == label).click()
         else:
             picker.close()
@@ -45,8 +46,10 @@ def test_terminal_picker_starts_only_selected_mode(mode: str) -> None:
             gaze.assert_not_called()
         if mode == "hand":
             hand.assert_called_once_with(qt, config.return_value, True)
+        elif mode == "voice":
+            hand.assert_called_once_with(qt, config.return_value, True, voice=True)
         else:
             hand.assert_not_called()
         guard.return_value.close.assert_called_once()
-    assert choices == {"Start vision (gaze)": True, "Voice — coming later": False,
+    assert choices == {"Start vision (gaze)": True, "Offline voice + hand pointer": True,
                        "Start hand pointer": True}

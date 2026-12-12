@@ -64,11 +64,11 @@ class Win32Mouse:
             raise ctypes.WinError(ctypes.get_last_error())
         return int(point.x), int(point.y)
 
-    def click(self, count: int = 1) -> bool:
+    def click(self, count: int = 1, *, secondary: bool = False) -> bool:
         if count not in (1, 2):
             raise ValueError("click count must be 1 or 2")
         swapped = bool(self._user32.GetSystemMetrics(23))
-        down, up = (0x0008, 0x0010) if swapped else (0x0002, 0x0004)
+        down, up = (0x0008, 0x0010) if swapped != secondary else (0x0002, 0x0004)
         events = (INPUT * (count * 2))()
         for index in range(count * 2):
             events[index].type = 0
@@ -78,3 +78,8 @@ class Win32Mouse:
             self._log_failure("SendInput")
             return False
         return True
+
+    def scroll(self, up: bool) -> bool:
+        event = INPUT(type=0)
+        event.mi = MOUSEINPUT(0, 0, 120 if up else -120, 0x0800, 0, 0)
+        return self._user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(INPUT)) == 1

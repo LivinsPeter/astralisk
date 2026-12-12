@@ -1,5 +1,7 @@
 # GazeOpen
 
+**New computer?** Follow [New user setup](NEW_USER_SETUP.md) to install the local environment and calibrate gaze on your own webcam.
+
 Hands-free navigation of Windows 11 with a laptop webcam. Look at a folder, file, application or button and hold your gaze; GazeOpen moves the real mouse cursor there and clicks.
 
 ## Vision
@@ -110,9 +112,41 @@ py -3.12 -m venv .venv
 
 ## Controls
 
-Run `.\.venv\Scripts\python.exe -m gazeopen` and select **Start vision (gaze)** or
-**Start hand pointer**. The picker opens before the webcam starts. Closing it exits.
-Gaze uses your current settings and calibration profile. Voice is coming later.
+Run `.\.venv\Scripts\python.exe -m gazeopen` and select **Start vision (gaze)**,
+**Start hand pointer**, or **Offline voice + hand pointer**. The picker opens before
+the webcam starts. Closing it exits. Gaze uses your current settings and calibration profile.
+
+### Offline voice and hand
+
+On a fresh checkout, install the optional CPU runtime and download the local
+1.12 GB Qwen2.5 1.5B Instruct model once:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt
+.\.venv\Scripts\python.exe scripts\download_model.py --model voice
+```
+
+Choose **Offline voice + hand pointer**. Complete the thumb countdown and wait
+for **Listening • offline**. Ask “How do I double-click with my hand?” and then
+“What about with my voice?” The local model uses recent turns as context. Windows
+recognizes speech through the default microphone and speaks the reply through the
+default output device. Install an English Windows desktop speech recognizer and
+voice, and enable microphone access for desktop apps. The microphone listens
+between replies. **Stop spoken reply** lets you take the next turn early.
+
+For desktop actions, aim with your thumb and say **click here**, **open this**,
+**right-click here**, **scroll up**, or **scroll down**. The cursor holds the
+speech-start position during recognition. Moving the physical mouse or losing
+tracking cancels the target. **Pause pointer** and **resume pointer** control the
+hand session. Questions go to the local model; only recognized command phrases can
+request input. Voice actions respect dry-run. Audio, transcripts, and conversation
+history are processed locally, and dialogue history lasts only for this session.
+
+To verify the local speech and model setup without using the webcam or microphone,
+run `.\.venv\Scripts\python.exe scripts\verify_voice.py`. It feeds two synthesized
+questions to the recognizer, mutes reply playback, and prints the conversation.
+
+### Hand pointer
 
 For hand control, keep your face visible, separate your thumb and index finger, and
 hold your thumb still for the three-second countdown. The white dot tracks your
