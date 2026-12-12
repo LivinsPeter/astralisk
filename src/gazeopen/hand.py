@@ -11,12 +11,51 @@ from gazeopen.config import HandConfig
 Point = tuple[float, float]
 
 
+def control_gesture(points: list[tuple[float, float, float]], straight_ratio: float) -> str | None:
+    """Recognize pause and quit poses in 3D for either hand."""
+    if len(points) != 21 or not all(isfinite(v) for p in points for v in p):
+        return None
+    extended = []
+    for base in (1, 5, 9, 13, 17):
+        joints = points[base:base + 4]
+        length = sum(dist(a, b) for a, b in zip(joints, joints[1:]))
+        if any(a == b for a, b in zip(joints, joints[1:])):
+            return None
+        # A straight digit folded at its knuckle must still count as folded.
+        reference = points[17] if base == 1 else points[0]
+        extended.append(dist(joints[0], joints[-1]) >= straight_ratio * length
+                        and dist(reference, joints[-1]) > dist(reference, joints[1]))
+    if all(extended):
+        return "pause"
+    if extended == [True, False, False, False, True]:
+        return "quit"
+    return None
+
+
+def open_hand(points: list[tuple[float, float, float]], straight_ratio: float) -> bool:
+    return control_gesture(points, straight_ratio) == "pause"
+
+
+def thumb_and_pinch(thumb: Point, index: Point, index_base: Point, little_base: Point,
+                    width: int, height: int) -> tuple[Point | None, float]:
+    """Mirror the thumb for aiming and measure pinch distance in palm widths."""
+    def pixel(point: Point) -> Point:
+        return point[0] * width, point[1] * height
+
+    palm_width = dist(pixel(index_base), pixel(little_base))
+    if palm_width <= 0:
+        return None, 0.0
+    return (1 - thumb[0], thumb[1]), dist(pixel(index), pixel(thumb)) / palm_width
+
+
 @dataclass(frozen=True)
 class HandSample:
     time: float
     tip: Point | None
     pinch: float
     aperture: float
+    open_palm: bool = False
+    quit_pose: bool = False
 
 
 @dataclass(frozen=True)
@@ -55,7 +94,7 @@ class HandPointer:
         self.last_time = t
         if tip is None or not all(isfinite(v) for v in (*tip, sample.pinch)):
             self.hold()
-            return HandAction("Point your index finger toward the camera")
+            return HandAction("Keep your thumb and index finger in view")
         if not isfinite(sample.aperture) or sample.aperture < self.blink_ratio * self.aperture:
             self.block_until = t + cfg.post_blink_s
         if t < self.block_until:
@@ -65,7 +104,7 @@ class HandPointer:
             half_w, half_h = cfg.box_width / 2, cfg.box_height / 2
             if not (half_w <= tip[0] <= 1-half_w and half_h <= tip[1] <= 1-half_h):
                 self.hold()
-                return HandAction("Move your fingertip inward so the box fits")
+                return HandAction("Move your thumb inward so the box fits")
             if sample.pinch < cfg.pinch_open:
                 self.hold()
                 return HandAction("Separate your thumb and index finger")
@@ -75,7 +114,7 @@ class HandPointer:
             self.eyes.append(sample.aperture)
             remaining = cfg.countdown_s - (t - self.started)
             if remaining > 0:
-                return HandAction(f"Hold your fingertip still • {ceil(remaining)}")
+                return HandAction(f"Hold your thumb still • {ceil(remaining)}")
             self.center = tip
             self.aperture = median(self.eyes)
             self.eyes.clear()

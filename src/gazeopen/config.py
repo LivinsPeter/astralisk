@@ -83,6 +83,9 @@ class HotkeysConfig:
 
 @dataclass(frozen=True)
 class HandConfig:
+    palm_release_s: float = 0.25
+    quit_hold_s: float = 1.5
+    straight_digit_ratio: float = 0.90
     box_width: float = 0.44
     box_height: float = 0.50
     steady_radius: float = 0.018

@@ -115,14 +115,23 @@ Run `.\.venv\Scripts\python.exe -m gazeopen` and select **Start vision (gaze)** 
 Gaze uses your current settings and calibration profile. Voice is coming later.
 
 For hand control, keep your face visible, separate your thumb and index finger, and
-hold your fingertip still for the three-second countdown. The white dot shows your
-fingertip and the outlined box maps to the primary screen. After the countdown, your
-starting position maps to screen center. Move your finger right to move the cursor
-right. Bring your thumb and index fingertip together for one primary click. Separate
+hold your thumb still for the three-second countdown. The white dot tracks your
+thumb tip and the outlined box maps to the primary screen. After the countdown, your
+starting position maps to screen center. Move your thumb right to move the cursor
+right. To click once, hold your thumb on target and bring your index fingertip to it. Separate
 them before the next click. Lowering your hand suspends input and preserves the box.
 Use **Recenter** or `Ctrl+Shift+C` to set a new center. Move your mouse or touchpad
 to take over, use `Ctrl+Shift+E` to pause, or `Ctrl+Shift+Q` to quit.
 In `--dry-run`, the guide works and pinches are logged without sending mouse input.
+
+Extend all five fingers on the tracked hand to pause. Relax your hand in view
+for a moment, then open it again to resume. Relax it again before aiming.
+You can also use **Pause / resume** or `Ctrl+Shift+E`. Thumb movement maps linearly
+across the calibrated box, with each box corner corresponding to a screen corner.
+
+To quit hands-free, extend only your thumb and pinky and curl the other three
+fingers. Keep holding for 1.5 seconds to confirm, or release early to cancel.
+The gesture also works while hand control is paused.
 
 For a steadier pointer while holding your gaze on an icon, start with
 `.\.venv\Scripts\python.exe -m gazeopen --sensitivity low`.

@@ -76,3 +76,26 @@ This prototype extension was requested separately from Phase 5.
 Pure tests: 68 passed, 2 deselected. The installed hand model loaded and returned
 zero hands for a synthetic blank frame. Live checks pending: lock the box, reach
 all edges, pinch/hold/release, lower and raise the hand, recenter, and test takeover.
+
+After live use, the user reported that bending the index finger to pinch shifted
+the click. The thumb tip now sets the box center and drives the guide and cursor.
+Moving the index finger toward the thumb triggers the same single-click gesture.
+Pure suite: 69 passed, 2 deselected. Thumb aiming during a live pinch is pending.
+
+Hand mode now pauses when all five digits are extended. Resume is explicit and
+preserves the calibrated box. Its panel has a session-only sensitivity slider
+(50–200%, default 100%) that adjusts response inside the box. The synthetic gesture,
+pause, and slider checks passed in the pure suite: 71 passed, 2 deselected in 3.03s.
+Live checks pending: open-hand pause, resume after relaxing the hand, and slider feel.
+
+Hand pointer now prompts to quit when only thumb and pinky are extended.
+Holding for 1.5 seconds confirms through the existing quit path. Releasing
+or losing tracking cancels the hold. Works while paused. Pure suite: 72 passed,
+2 deselected in 3.06s. Live gesture recognition remains to be checked.
+
+Removed the hand sensitivity slider at the user's request and restored the original
+linear thumb-to-screen mapping. Pure suite: 72 passed, 2 deselected in 3.04s.
+
+Hand pointer now toggles pause/resume once per open-palm presentation. A visible
+relaxed hand for 0.25 s rearms the gesture. Pure suite: 73 passed, 2 deselected in
+3.06s. Live check: open, relax, open again, then relax and aim.

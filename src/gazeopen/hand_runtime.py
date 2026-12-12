@@ -33,10 +33,15 @@ class HandSession(QDialog):
         self.expected = None
         self.override_until = 0.
         self.paused = config.startup.start_paused
+        self.palm_latched = False
+        self.release_started: float | None = None
+        self.last_release = float("-inf")
         self.fault = ""
         self.last_frame: float | None = None
         self.watchdog = None
-        self.worker = HandWorker(config.camera)
+        self.quit_started: float | None = None
+        self.last_quit_pose = float("-inf")
+        self.worker = HandWorker(config.camera, self.settings)
         self.hotkeys = HotkeyThread({"toggle": config.hotkeys.toggle, "calibrate": config.hotkeys.calibrate,
                                      "quit": config.hotkeys.quit})
         self.worker.failed.connect(self.fail)
@@ -44,7 +49,7 @@ class HandSession(QDialog):
         self.hotkeys.registered.connect(self.start_camera)
         self.hotkeys.registration_error.connect(self.fail)
         self.guide = HandGuide(self.settings)
-        self.status = QLabel("Point your index finger and hold it still")
+        self.status = QLabel("Aim with your thumb and hold it still")
         self.status.setWordWrap(True)
         self.status.setFixedWidth(self.guide.width())
         layout = QVBoxLayout(self)
@@ -54,6 +59,8 @@ class HandSession(QDialog):
         show.setChecked(True)
         show.toggled.connect(self.guide.setVisible)
         layout.addWidget(show)
+        layout.addWidget(QLabel("Open all five fingers to pause or resume."))
+        layout.addWidget(QLabel("Hold only thumb and pinky up to quit."))
         for label, action in (("Recenter", "calibrate"), ("Pause / resume", "toggle"), ("Quit", "quit")):
             button = QPushButton(label)
             button.clicked.connect(lambda checked=False, name=action: self.hotkey(name))
@@ -98,6 +105,41 @@ class HandSession(QDialog):
                 self.expected = actual
             override = now < self.override_until
         sample = self.worker.latest.pop() if self.worker.latest else None
+        if now - self.last_quit_pose > self.settings.stale_s or override:
+            self.quit_started = None
+        if sample is not None:
+            if sample.quit_pose and not override and now - sample.time <= self.settings.stale_s:
+                self.release_started = None
+                self.pointer.hold()
+                if self.quit_started is None:
+                    self.quit_started = sample.time
+                self.last_quit_pose = sample.time
+                self.status.setText("Quit? Keep holding to confirm, or release to cancel.")
+                if sample.time - self.quit_started >= self.settings.quit_hold_s:
+                    self.hotkey("quit")
+                return
+            self.quit_started = None
+        elif self.quit_started is not None:
+            return
+        if sample is not None and now - sample.time <= self.settings.stale_s:
+            if sample.open_palm:
+                if not self.palm_latched and (not override or not self.paused):
+                    self.hotkey("toggle")
+                self.palm_latched = True
+                self.release_started = None
+            elif sample.tip is None:
+                self.release_started = None
+            elif self.palm_latched:
+                if self.release_started is None or sample.time - self.last_release > self.settings.stale_s:
+                    self.release_started = sample.time
+                self.last_release = sample.time
+                if sample.time - self.release_started >= self.settings.palm_release_s:
+                    self.palm_latched = False
+                    self.release_started = None
+        if self.palm_latched:
+            self.pointer.hold()
+            self.status.setText("Paused" if self.paused else "Resumed • relax your hand to aim")
+            return
         if self.paused or override:
             self.pointer.hold()
             self.status.setText("Paused" if self.paused else "Mouse or touchpad in control")

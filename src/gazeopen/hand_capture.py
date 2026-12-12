@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from math import dist
 
 import cv2
 import mediapipe as mp
@@ -14,8 +13,8 @@ from mediapipe.tasks.python import vision
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from gazeopen.capture import CameraCapture
-from gazeopen.config import CameraConfig
-from gazeopen.hand import HandSample
+from gazeopen.config import CameraConfig, HandConfig
+from gazeopen.hand import HandSample, control_gesture, thumb_and_pinch
 from gazeopen.landmarks import FaceLandmarker
 from gazeopen.paths import MODEL_PATH
 
@@ -25,9 +24,10 @@ HAND_MODEL = MODEL_PATH.with_name("hand_landmarker.task")
 class HandWorker(QThread):
     failed = pyqtSignal(str)
 
-    def __init__(self, camera: CameraConfig) -> None:
+    def __init__(self, camera: CameraConfig, settings: HandConfig) -> None:
         super().__init__()
         self.camera = camera
+        self.settings = settings
         self.latest: deque[HandSample] = deque(maxlen=1)
 
     def run(self) -> None:
@@ -56,14 +56,18 @@ class HandWorker(QThread):
                     if result.hand_landmarks:
                         points = result.hand_landmarks[0]
                         height, width = frame.shape[:2]
-                        pixels = [(p.x * width, p.y * height) for p in points]
-                        palm_width = dist(pixels[5], pixels[17])
-                        if palm_width > 0:
-                            tip = (1 - points[8].x, points[8].y)
-                            pinch = dist(pixels[8], pixels[4]) / palm_width
+                        thumb, index, index_base, little_base = (
+                            (points[i].x, points[i].y) for i in (4, 8, 5, 17)
+                        )
+                        tip, pinch = thumb_and_pinch(thumb, index, index_base, little_base, width, height)
+                        if tip is not None:
                             safety, _ = face.detect(frame, t)
                             aperture = safety.aperture if safety.face_found else 0.
-                    self.latest.append(HandSample(t, tip, pinch, aperture))
+                    gesture = control_gesture(
+                        [(p.x, p.y, p.z) for p in result.hand_world_landmarks[0]],
+                        self.settings.straight_digit_ratio,
+                    ) if result.hand_world_landmarks else None
+                    self.latest.append(HandSample(t, tip, pinch, aperture, gesture == "pause", gesture == "quit"))
         except Exception as exc:
             logging.getLogger("gazeopen").exception("Hand camera worker failed")
             self.failed.emit(str(exc))
